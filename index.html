@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Brain Tumor MRI Classifier</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0; min-height: 100vh; background: #0f172a; color: #f8fafc;
+      display: flex; align-items: center; justify-content: center; padding: 20px;
+    }
+    .card {
+      width: 100%; max-width: 520px; background: #1e293b; border-radius: 16px;
+      padding: 28px; box-shadow: 0 10px 30px rgba(0,0,0,0.4); border: 1px solid #334155;
+    }
+    h1 { margin: 0 0 8px; font-size: 1.4rem; text-align: center; color: #38bdf8; }
+    p.sub { margin: 0 0 20px; text-align: center; color: #94a3b8; font-size: 0.9rem; }
+    .upload-box {
+      border: 2px dashed #475569; border-radius: 12px; padding: 24px;
+      text-align: center; cursor: pointer; transition: 0.2s; background: #0f172a;
+    }
+    .upload-box:hover { border-color: #38bdf8; }
+    input[type="file"] { display: none; }
+    #preview {
+      max-width: 220px; max-height: 220px; border-radius: 10px;
+      margin: 14px auto 0; display: none; border: 1px solid #334155;
+    }
+    button {
+      width: 100%; margin-top: 16px; padding: 12px; border: none; border-radius: 10px;
+      background: #0284c7; color: #fff; font-size: 1rem; font-weight: 600; cursor: pointer;
+    }
+    button:disabled { background: #475569; cursor: not-allowed; }
+    .result { margin-top: 22px; display: none; background: #0f172a; padding: 18px; border-radius: 12px; }
+    .badge {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 1.1rem; font-weight: 700; margin-bottom: 14px; color: #34d399;
+    }
+    .bar-row { margin-bottom: 10px; }
+    .bar-label { display: flex; justify-content: space-between; font-size: 0.88rem; margin-bottom: 4px; color: #cbd5e1; }
+    .bar-bg { height: 8px; background: #334155; border-radius: 99px; overflow: hidden; }
+    .bar-fill { height: 100%; background: #38bdf8; width: 0%; transition: width 0.4s ease; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>تصنيف أورام المخ (Brain MRI)</h1>
+    <p class="sub">Fine-Tuned ResNet18 Deep Learning Model</p>
+
+    <label class="upload-box" for="fileInput">
+      <div>اضغط هنا لاختيار صورة أشعة MRI</div>
+      <img id="preview" alt="MRI Preview" />
+    </label>
+    <input type="file" id="fileInput" accept="image/*" />
+
+    <button id="predictBtn" disabled>تحليل الصورة</button>
+
+    <div class="result" id="resultBox">
+      <div class="badge">
+        <span id="predClass">-</span>
+        <span id="predConf">0%</span>
+      </div>
+      <div id="bars"></div>
+    </div>
+  </div>
+
+  <script>
+    const fileInput = document.getElementById("fileInput");
+    const preview = document.getElementById("preview");
+    const predictBtn = document.getElementById("predictBtn");
+    const resultBox = document.getElementById("resultBox");
+    const predClass = document.getElementById("predClass");
+    const predConf = document.getElementById("predConf");
+    const bars = document.getElementById("bars");
+
+    fileInput.addEventListener("change", () => {
+      const file = fileInput.files[0];
+      if (!file) return;
+      preview.src = URL.createObjectURL(file);
+      preview.style.display = "block";
+      predictBtn.disabled = false;
+      resultBox.style.display = "none";
+    });
+
+    predictBtn.addEventListener("click", async () => {
+      const file = fileInput.files[0];
+      if (!file) return;
+
+      predictBtn.disabled = true;
+      predictBtn.textContent = "جاري التحليل...";
+
+      const formData = new FormData();
+      formData.append("file", file);
+
+      try {
+        const res = await fetch("/predict", { method: "POST", body: formData });
+        const data = await res.json();
+
+        predClass.textContent = "التصنيف: " + data.predicted_class.toUpperCase();
+        predConf.textContent = data.confidence_percent + "%";
+
+        bars.innerHTML = "";
+        for (const [label, pct] of Object.entries(data.probabilities_percent)) {
+          bars.innerHTML += `
+            <div class="bar-row">
+              <div class="bar-label"><span>${label}</span><span>${pct}%</span></div>
+              <div class="bar-bg"><div class="bar-fill" style="width:${pct}%"></div></div>
+            </div>`;
+        }
+        resultBox.style.display = "block";
+      } catch (err) {
+        alert("حدث خطأ أثناء الاتصال بالسيرفر");
+      } finally {
+        predictBtn.disabled = false;
+        predictBtn.textContent = "تحليل الصورة";
+      }
+    });
+  </script>
+</body>
+</html>
